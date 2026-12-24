@@ -83,15 +83,15 @@
                 <nav aria-label="Page navigation" class="<#if products.productListCount == 0 || products.productListCount <= 5 >d-none</#if>">
                     <ul class="pagination justify-content-center">
                         <li class="page-item <#if pageIndex?number == 0>disabled</#if>">
-                            <a class="page-link" href="/store/category/${categoryId}?pageIndex=${pageIndex?number - 1}">Previous</a>
+                            <a class="page-link" href="/store/category/${categoryId?url("UTF-8")}?pageIndex=${pageIndex?number - 1}">Previous</a>
                         </li>
                         <#list 0..products.productListPageMaxIndex as n>
                             <li class="page-item <#if pageIndex?number == n>active</#if>">
-                                <a class="page-link" href="/store/category/${categoryId}?pageIndex=${n}">${n + 1}</a>
+                                <a class="page-link" href="/store/category/${categoryId?url("UTF-8")}?pageIndex=${n}">${n + 1}</a>
                             </li>
                         </#list>
                         <li class="page-item <#if pageIndex?number == products.productListPageMaxIndex>disabled</#if>">
-                            <a class="page-link" href="/store/category/${categoryId}?pageIndex=${pageIndex?number + 1}">Next</a>
+                            <a class="page-link" href="/store/category/${categoryId?url("UTF-8")}?pageIndex=${pageIndex?number + 1}">Next</a>
                         </li>
                     </ul>
                 </nav>

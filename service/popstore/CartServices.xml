@@ -145,9 +145,10 @@ General Order Placement and eCommerce Usage
                     Map paymentInfo = [payment:payment, statusItem:payment.status]
                     EntityValue paymentMethod = (EntityValue) payment.method
                     if (paymentMethod != null) {
-                        paymentInfo.paymentMethod = paymentMethod
+                        paymentInfo.paymentMethod = paymentMethod.getMap().findAll({ !(it.key in
+                                ["gatewayCimId", "trustLevelEnumId", "paymentFraudEvidenceId"]) })
                         creditCard = paymentMethod.creditCard
-                        paymentInfo.creditCard = creditCard.getMap().remove("cardNumber")
+                        paymentInfo.creditCard = creditCard?.getMap()?.findAll({ !(it.key in ["cardNumber", "cardNumberLookupHash", "cardSecurityCode"]) })
                         paymentInfo.creditCardTypeEnum = creditCard?.type
                         if (creditCard) {
                             cardNumber = creditCard.cardNumber
@@ -189,13 +190,42 @@ General Order Placement and eCommerce Usage
         </actions>
     </service>
 
+    <service verb="check" noun="CartOrder" authz-action="view">
+        <description>Get the current cart order; if an orderId is specified it must be for the current cart</description>
+        <in-parameters>
+            <parameter name="orderId"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="orderId" required="true"/>
+        </out-parameters>
+        <actions>
+            <service-call name="popstore.CartServices.get#ActiveOrderAndCustomer" out-map="cartInfo"/>
+            <if condition="!cartInfo?.cartOrderId"><return error="true" message="Cart is empty"/></if>
+            <if condition="orderId &amp;&amp; orderId != cartInfo.cartOrderId">
+                <return error="true" message="Order ${orderId} is not the current cart, please refresh your cart"/></if>
+            <set field="orderId" from="cartInfo.cartOrderId"/>
+        </actions>
+    </service>
+
     <service verb="add" noun="OrderPromoCode">
         <in-parameters>
             <parameter name="cartOrderId" />
+            <parameter name="orderId"/>
             <parameter name="promoCode" />
         </in-parameters>
         <actions>
-            <service-call name="mantle.product.PromotionServices.add#OrderPromoCode" in-map="[orderId:cartOrderId, promoCode:promoCode]"/>
+            <service-call name="popstore.CartServices.check#CartOrder" in-map="[orderId:(orderId ?: cartOrderId)]" out-map="context"/>
+            <service-call name="mantle.product.PromotionServices.add#OrderPromoCode" in-map="[orderId:orderId, promoCode:promoCode]"/>
+        </actions>
+    </service>
+    <service verb="remove" noun="OrderPromoCode">
+        <in-parameters>
+            <parameter name="orderId"/>
+            <parameter name="promoCodeId" required="true"/>
+        </in-parameters>
+        <actions>
+            <service-call name="popstore.CartServices.check#CartOrder" in-map="[orderId:orderId]" out-map="context"/>
+            <service-call name="mantle.product.PromotionServices.remove#OrderPromoCode" in-map="[orderId:orderId, promoCodeId:promoCodeId]"/>
         </actions>
     </service>
 
@@ -230,8 +260,9 @@ General Order Placement and eCommerce Usage
             <parameter name="quantity" type="BigDecimal" required="true"/>
         </in-parameters>
         <actions>
+            <service-call name="popstore.CartServices.check#CartOrder" in-map="[orderId:orderId]" out-map="context"/>
 
-           <if condition="quantity == 0">
+           <if condition="quantity &lt;= 0">
                 <service-call name="popstore.CartServices.delete#OrderItem"
                     in-map="[orderId:orderId, orderItemSeqId:orderItemSeqId]"/>
                 <else>
@@ -248,6 +279,7 @@ General Order Placement and eCommerce Usage
             <parameter name="orderItemSeqId" />
         </in-parameters>
         <actions>
+            <service-call name="popstore.CartServices.check#CartOrder" in-map="[orderId:orderId]" out-map="context"/>
             <service-call name="mantle.order.OrderServices.delete#OrderItem"
                         in-map="[orderId:orderId, orderItemSeqId:orderItemSeqId]"/>
         </actions>
@@ -298,6 +330,13 @@ General Order Placement and eCommerce Usage
             <set field="orderId" from="cartOrderId"/>
 
             <!-- TODO: if no customerPartyId call service to create one now and set in session (no user account aka 'anonymous') -->
+
+            <!-- the client may send the text for a missing value when an address has no phone number -->
+            <if condition="shippingTelecomContactMechId in ['undefined', 'null']"><set field="shippingTelecomContactMechId" from="null"/></if>
+            <service-call name="mantle.account.PaymentMethodServices.check#PartyPaymentMethod"
+                    in-map="[partyId:customerPartyId, paymentMethodId:paymentMethodId, finAccountId:finAccountId]"/>
+            <service-call name="mantle.party.ContactServices.check#PartyContactMechs"
+                    in-map="[partyId:customerPartyId, contactMechIds:[shippingPostalContactMechId, shippingTelecomContactMechId]]"/>
 
             <service-call name="mantle.order.OrderServices.set#OrderBillingShippingInfo" in-map="context" out-map="context"/>
         </actions>

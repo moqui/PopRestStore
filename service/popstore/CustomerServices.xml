@@ -294,7 +294,12 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="popstore.CartServices.get#ActiveOrderAndCustomer" out-map="context"/>
             <if condition="!customerPartyId"><return message="No active customer"/></if>
             <set field="partyId" from="customerPartyId"/>
+            <set field="userId" from="ec.user.userId"/>
             <set field="orderId" from="cartOrderId"/>
+            <if condition="!userId">
+                <entity-find-count entity-name="moqui.security.UserAccount" count-field="accountCount"><econdition field-name="partyId"/></entity-find-count>
+                <if condition="accountCount"><return message="No active customer"/></if>
+            </if>
 
             <service-call name="mantle.party.PartyServices.update#Account" in-map="context"/>
 
@@ -379,6 +384,16 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- TODO: if no customerPartyId call service to create one now and set in session (no user account aka 'anonymous') -->
 
+            <service-call name="mantle.account.PaymentMethodServices.check#PartyPaymentMethod"
+                    in-map="[partyId:partyId, paymentMethodId:paymentMethodId]"/>
+            <service-call name="mantle.party.ContactServices.check#PartyContactMechs"
+                    in-map="[partyId:partyId, contactMechIds:[postalContactMechId, telecomContactMechId, emailContactMechId]]"/>
+            <!-- fields maintained by store staff and payment gateway services -->
+            <script>
+                for (fieldName in ['ownerPartyId', 'finAccountId', 'glAccountId', 'gatewayCimId', 'paymentGatewayConfigId',
+                        'trustLevelEnumId', 'paymentFraudEvidenceId', 'originalPaymentMethodId']) context.remove(fieldName)
+            </script>
+
             <service-call name="mantle.account.PaymentMethodServices.store#PaymentMethodInfo" in-map="context" out-map="context"/>
 
             <!-- TODO: for CIM setups do anything here for CIM storage failure? -->
@@ -395,6 +410,8 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="partyId" from="customerPartyId"/>
             <set field="orderId" from="cartOrderId"/>
 
+            <service-call name="mantle.account.PaymentMethodServices.check#PartyPaymentMethod"
+                    in-map="[partyId:partyId, paymentMethodId:paymentMethodId]"/>
             <service-call name="mantle.account.PaymentMethodServices.delete#PaymentMethod" in-map="context"/>
         </actions>
     </service>
@@ -453,6 +470,8 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- TODO: if no customerPartyId call service to create one now and set in session (no user account aka 'anonymous') -->
 
+            <service-call name="mantle.party.ContactServices.check#PartyContactMechs"
+                    in-map="[partyId:partyId, contactMechIds:[postalContactMechId, telecomContactMechId, emailContactMechId]]"/>
             <service-call name="mantle.party.ContactServices.store#PartyContactInfo" in-map="context" out-map="context"/>
 
             <!-- TODO: if address verification/validation available call explicitly so customer knows of potential issues right away -->

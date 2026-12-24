@@ -95,7 +95,7 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
     </pre-actions>
     <actions>
-        <service-call name="popstore.ProductServices.get#ProductInfo" out-map="product" in-map="[productId:productId]"/>
+        <service-call name="popstore.ProductServices.get#ProductInfo" out-map="product" out-map-add-to-existing="false" in-map="[productId:productId]"/>
         <service-call name="popstore.ProductServices.get#ProductQuantity" out-map="productQuantity" in-map="[productId:productId]"/>
         <service-call name="popstore.ProductServices.get#ProductReviews" out-map="reviewsList" in-map="[productId:productId]"/>
         <service-call name="popstore.ProductServices.find#ProductAvailability" in-map="context" out-map="context" />
